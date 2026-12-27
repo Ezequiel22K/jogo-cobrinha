@@ -7,10 +7,27 @@ pygame.init()
 LARGURA, ALTURA = 600, 400
 TAMANHO = 20
 VELOCIDADE = 10
+COR_FUNDO = (20, 30, 50)
+COR_BORDA = (255, 255, 255)
+ARQUIVO_RECORDE = "recorde.txt"
 
 tela = pygame.display.set_mode((LARGURA, ALTURA))
 pygame.display.set_caption("Jogo da Cobrinha")
 relogio = pygame.time.Clock()
+fonte_placar = pygame.font.Font(None, 28)
+
+
+def carregar_recorde():
+    try:
+        with open(ARQUIVO_RECORDE) as f:
+            return int(f.read())
+    except (OSError, ValueError):
+        return 0
+
+
+def salvar_recorde(valor):
+    with open(ARQUIVO_RECORDE, "w") as f:
+        f.write(str(valor))
 
 
 def nova_comida(cobra):
@@ -27,16 +44,17 @@ def estado_inicial():
     return cobra, direcao, nova_comida(cobra)
 
 
-def tela_game_over(tela, pontos):
+def tela_game_over(tela, pontos, recorde):
     fonte_grande = pygame.font.Font(None, 64)
     fonte = pygame.font.Font(None, 32)
     centro_x, centro_y = tela.get_rect().center
 
-    tela.fill((0, 0, 0))
+    tela.fill(COR_FUNDO)
     textos = [
         (fonte_grande, "Game Over", (220, 50, 50), -50),
         (fonte, f"Pontos: {pontos}", (255, 255, 255), 10),
-        (fonte, "R = reiniciar   Q = sair", (180, 180, 180), 60),
+        (fonte, f"Recorde: {recorde}", (255, 215, 0), 40),
+        (fonte, "R = reiniciar   Q = sair", (180, 180, 180), 90),
     ]
     for f, texto, cor, desloc in textos:
         img = f.render(texto, True, cor)
@@ -55,11 +73,12 @@ def tela_game_over(tela, pontos):
         pygame.time.wait(50)
 
 
+recorde = carregar_recorde()
 cobra, direcao, comida = estado_inicial()
 rodando = True
 
 while rodando:
-    # Teclado (só uma virada por passo, para a cobra não voltar sobre si mesma)
+    # Teclado
     nova_direcao = direcao
     for evento in pygame.event.get():
         if evento.type == pygame.QUIT:
@@ -84,7 +103,11 @@ while rodando:
     # Batida na parede ou no corpo
     bateu_parede = not (0 <= cabeca[0] < LARGURA and 0 <= cabeca[1] < ALTURA)
     if bateu_parede or cabeca in cobra[:-1]:
-        if tela_game_over(tela, len(cobra) - 1):
+        pontos = len(cobra) - 1
+        if pontos > recorde:
+            recorde = pontos
+            salvar_recorde(recorde)
+        if tela_game_over(tela, pontos, recorde):
             cobra, direcao, comida = estado_inicial()
         else:
             rodando = False
@@ -97,11 +120,15 @@ while rodando:
         cobra.pop()
 
     # Desenho
-    tela.fill((0, 0, 0))
+    tela.fill(COR_FUNDO)
     pygame.draw.rect(tela, (220, 50, 50), (*comida, TAMANHO, TAMANHO))
     for parte in cobra:
         pygame.draw.rect(tela, (50, 200, 50), (*parte, TAMANHO, TAMANHO))
+    pygame.draw.rect(tela, COR_BORDA, (0, 0, LARGURA, ALTURA), 4)
+    placar = fonte_placar.render(
+        f"Pontos: {len(cobra) - 1}   Recorde: {recorde}", True, (255, 255, 255))
+    tela.blit(placar, (10, 10))
     pygame.display.flip()
-    relogio.tick(VELOCIDADE)
+    relogio.tick(VELOCIDADE + (len(cobra) - 1) // 3)
 
 pygame.quit()
